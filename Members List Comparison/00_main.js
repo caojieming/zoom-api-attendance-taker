@@ -7,7 +7,7 @@ function getFullMemberList() {
 function getAttendanceRanker() {
   copyColumnsFromSpreadsheet(null, ATTENDANCE_RANKER_SPREADSHEET_ID, "Ranked Attendance", "Ranked Attendance");
 
-  const attendanceRankerCols = ["name", "matched_name", ];
+  const attendanceRankerCols = ["name", "matched_name"];
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName("Ranked Attendance");
@@ -67,4 +67,37 @@ function compareFullToEmail() {
 
 function compareAttendanceToEmail() {
   mergeTwoSheets("Ranked Attendance", "Email List", "matched_name", "name", "Compare Attendance to Email");
+}
+
+
+const sheetsOrder = ["[Base]", "Compare Full to Email", "Compare Attendance to Email", "Email List", "Full Member List", "Ranked Attendance", "WhatsApp Members"];
+function sortSpreadsheets(sheetNames = sheetsOrder) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheets = ss.getSheets();
+
+  const sheetMap = new Map(sheets.map(sheet => [sheet.getName(), sheet]));
+  const orderedSheets = [];
+
+  // Add sheets in the requested order, skipping missing ones
+  for (const name of sheetNames) {
+    if (sheetMap.has(name)) {
+      orderedSheets.push(sheetMap.get(name));
+      sheetMap.delete(name);
+    }
+  }
+
+  // Add remaining sheets in their current order
+  for (const sheet of sheets) {
+    if (sheetMap.has(sheet.getName())) {
+      orderedSheets.push(sheet);
+    }
+  }
+
+  // Move sheets into the desired order
+  orderedSheets.forEach((sheet, index) => {
+    ss.setActiveSheet(sheet);
+    ss.moveActiveSheet(index + 1);
+  });
+
+  ss.setActiveSheet(orderedSheets[0]);
 }
