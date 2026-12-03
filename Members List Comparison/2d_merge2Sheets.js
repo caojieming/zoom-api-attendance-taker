@@ -172,7 +172,8 @@ function mergeTwoSheets(sheetName1, sheetName2, joinColumn1, joinColumn2, output
   let outSheet = ss.getSheetByName(outputSheetName);
   if (!outSheet) {
     outSheet = ss.insertSheet(outputSheetName);
-  } else {
+  }
+  else {
     outSheet.clearContents();
     outSheet.clearFormats();
     const existingFilter = outSheet.getFilter();

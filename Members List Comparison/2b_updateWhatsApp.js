@@ -1,5 +1,5 @@
 /**
- * updates the sheet with the name "WhatsApp Members" by taking
+ * Updates the sheet with the name "WhatsApp Members" by taking
  * the contents in cell J1 and converting it into a list, then
  * going through the list and checking if the current item already
  * exists in column "name" or "phone". If it doesn't, it adds it.
@@ -59,9 +59,12 @@ function updateWhatsAppSheet() {
     }
     // is a name
     else {
-      const normalizedName = normalizeName_(member);
+      // remove leading "~" and any space immediately after it
+      const cleanName = removeTildePrefix_(member);
+      const normalizedName = normalizeName_(cleanName);
+
       if (!existingNames.has(normalizedName)) {
-        rowsToAdd.push(buildRow_(sheet, nameCol, phoneCol, member, null));
+        rowsToAdd.push(buildRow_(sheet, nameCol, phoneCol, cleanName, null));
         existingNames.add(normalizedName);
       }
     }
@@ -77,42 +80,74 @@ function updateWhatsAppSheet() {
 }
 
 
-// turns the contents of cell J1 into an list (Array)
+// turns the contents of cell J1 into a list (Array)
 function parseMembers_(text) {
-  // Prefer commas as separators, but preserve comma-separated suffixes in names
-  const parts = text.split(",");
+  const parts = String(text).split(",");
   const members = [];
+  let current = null;
 
   for (let i = 0; i < parts.length; i++) {
-    const part = parts[i].trim();
-    if (!part) continue;
+    const token = parts[i].trim();
+    if (!token) continue;
 
-    // If this part starts a name with "~", collect following short uppercase credential tokens
-    if (part.startsWith("~")) {
-      let current = part;
-      while (i + 1 < parts.length) {
-        const next = parts[i + 1].trim();
-        // Attach credential-like fragments such as MBA, MS, PMP, SPC
-        if (/^[A-Z]{2,10}$/.test(next)) {
-          current += "," + next;
-          i++;
-        }
-        else {
-          break;
-        }
+    // Ignore "You"
+    if (token.toLowerCase() === "you") {
+      if (current) {
+        console.log(current.trim());
+        members.push(current.trim());
+        current = null;
       }
-      // trims and removes leading ~
-      members.push(current.replace(/^~\s*/, "").trim());
+      continue;
     }
-    else {
-      // trims and removes leading ~
-      members.push(part.replace(/^~\s*/, "").trim());
+
+    // Phone numbers are always standalone members
+    if (isPhoneNumber_(token)) {
+      if (current) {
+        console.log(current.trim());
+        members.push(current.trim());
+        current = null;
+      }
+      members.push(token);
+      continue;
     }
+
+    // Start of a new name
+    if (/^~\s*/.test(token)) {
+      if (current) {
+        console.log(current.trim());
+        members.push(current.trim());
+      }
+      current = token.replace(/^~\s*/, "").trim();
+      continue;
+    }
+
+    // If we're already building a tilde-started name, keep uppercase credential fragments attached
+    if (current && /^[A-Z]{2,10}$/.test(token)) {
+      current += "," + token;
+      continue;
+    }
+
+    // Otherwise treat it as a normal standalone name
+    if (current) {
+      console.log(current.trim());
+      members.push(current.trim());
+    }
+    current = token;
+  }
+
+  if (current) {
+    console.log(current.trim());
+    members.push(current.trim());
   }
 
   return members;
 }
 
+
+// Removes a leading "~" and any space immediately after it.
+function removeTildePrefix_(value) {
+  return String(value).replace(/^~\s*/, "").trim();
+}
 
 function isPhoneNumber_(value) {
   // removes all non number chars, leaving only numbers
@@ -122,12 +157,10 @@ function isPhoneNumber_(value) {
   return digits.length >= 7 && /^[+\d][\d\s().-]+$/.test(String(value).trim());
 }
 
-
 function normalizePhone_(value) {
   // removes all non number chars
   return String(value).replace(/\D/g, "");
 }
-
 
 function normalizeName_(value) {
   return String(value)
@@ -135,7 +168,6 @@ function normalizeName_(value) {
     .replace(/\s+/g, " ")
     .toLowerCase();
 }
-
 
 function buildRow_(sheet, nameCol, phoneCol, name, phone) {
   const row = new Array(sheet.getLastColumn()).fill("");

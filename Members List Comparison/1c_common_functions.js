@@ -16,10 +16,6 @@ function resizeColumnsToFit_(sheet) {
  * return true if partString is a subsequence of mainString
  * subsequence: a string that can be derived from another string by deleting some chars without changing the order of the remaining chars
  */
-/**
- * return true if partString is a subsequence of mainString
- * subsequence: a string that can be derived from another string by deleting some chars without changing the order of the remaining chars
- */
 function isSubsequence_(mainString, partString, minStrLen = 5) {
   mainString = mainString.replace(/[^a-zA-Z]/g, '').toLowerCase();
   partString = partString.replace(/[^a-zA-Z]/g, '').toLowerCase();
