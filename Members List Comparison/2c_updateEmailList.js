@@ -27,7 +27,7 @@ function updateEmailListSheet() {
   }
 
   // Parse the member list from J1 and prepare rows for output
-  const members = parseMembers_(j1);
+  const members = parseELMembers_(j1);
   const rowsToWrite = [];
 
   // Track duplicates so the same person isn't added twice
@@ -40,7 +40,7 @@ function updateEmailListSheet() {
     if (member.toLowerCase() === "you") continue;
 
     // Split each entry into name/email parts if possible
-    const parsed = parseMember_(member);
+    const parsed = parseELMember_(member);
     if (!parsed) continue;
 
     const normalizedEmail = normalizeEmail_(parsed.email);
@@ -83,7 +83,7 @@ function updateEmailListSheet() {
 
 
 // turns the contents of cell J1 into an list (Array)
-function parseMembers_(text) {
+function parseELMembers_(text) {
   // Split on commas only when not inside quotes or angle brackets
   const members = [];
   let current = "";
@@ -126,7 +126,7 @@ function parseMembers_(text) {
 }
 
 
-function parseMember_(text) {
+function parseELMember_(text) {
   const value = String(text).trim();
 
   // Match: Name <email@domain.com>

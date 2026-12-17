@@ -38,7 +38,8 @@ function updateWhatsAppSheet() {
   }
 
   // Split by commas, but keep entries like "MBA,MS,PMP,SPC" attached to the name
-  const members = parseMembers_(j1);
+  const members = parseWAMembers_(j1);
+  // console.log(members);
 
   const rowsToAdd = [];
 
@@ -81,7 +82,7 @@ function updateWhatsAppSheet() {
 
 
 // turns the contents of cell J1 into a list (Array)
-function parseMembers_(text) {
+function parseWAMembers_(text) {
   const parts = String(text).split(",");
   const members = [];
   let current = null;
@@ -93,7 +94,6 @@ function parseMembers_(text) {
     // Ignore "You"
     if (token.toLowerCase() === "you") {
       if (current) {
-        console.log(current.trim());
         members.push(current.trim());
         current = null;
       }
@@ -103,7 +103,6 @@ function parseMembers_(text) {
     // Phone numbers are always standalone members
     if (isPhoneNumber_(token)) {
       if (current) {
-        console.log(current.trim());
         members.push(current.trim());
         current = null;
       }
@@ -114,7 +113,6 @@ function parseMembers_(text) {
     // Start of a new name
     if (/^~\s*/.test(token)) {
       if (current) {
-        console.log(current.trim());
         members.push(current.trim());
       }
       current = token.replace(/^~\s*/, "").trim();
@@ -129,14 +127,12 @@ function parseMembers_(text) {
 
     // Otherwise treat it as a normal standalone name
     if (current) {
-      console.log(current.trim());
       members.push(current.trim());
     }
     current = token;
   }
 
   if (current) {
-    console.log(current.trim());
     members.push(current.trim());
   }
 
