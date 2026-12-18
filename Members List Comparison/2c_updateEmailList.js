@@ -44,7 +44,7 @@ function updateEmailListSheet() {
     if (!parsed) continue;
 
     const normalizedEmail = normalizeEmail_(parsed.email);
-    const normalizedName = parsed.name ? normalizeName_(parsed.name) : "";
+    const normalizedName = parsed.name ? normalizeELName_(parsed.name) : "";
 
     // Deduplicate by email first, otherwise by name
     if (normalizedEmail) {
@@ -174,7 +174,7 @@ function normalizeEmail_(value) {
 }
 
 
-function normalizeName_(value) {
+function normalizeELName_(value) {
   return String(value)
     .trim()
     .replace(/\s+/g, " ")
