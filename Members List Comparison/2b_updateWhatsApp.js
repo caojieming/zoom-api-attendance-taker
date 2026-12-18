@@ -33,7 +33,7 @@ function updateWhatsAppSheet() {
     // 1 of name or phone cols will be filled, and the other may be empty: grab both, prioritizing name
     const nameVal = String(data[r][nameCol - 1] || "").trim();
     const phoneVal = String(data[r][phoneCol - 1] || "").trim();
-    if (nameVal) existingNames.add(normalizeName_(nameVal));
+    if (nameVal) existingNames.add(nameVal);
     if (phoneVal) existingPhones.add(normalizePhone_(phoneVal));
   }
 
@@ -62,11 +62,16 @@ function updateWhatsAppSheet() {
     else {
       // remove leading "~" and any space immediately after it
       const cleanName = removeTildePrefix_(member);
-      const normalizedName = normalizeName_(cleanName);
 
-      if (!existingNames.has(normalizedName)) {
+      // check whether the current name is a subsequence of any existing name in the sheet
+      const isDuplicateName = Array.from(existingNames).some(existingName =>
+        isSubsequence_(existingName, cleanName) ||
+        isSubsequence_(cleanName, existingName)
+      );
+
+      if (!isDuplicateName) {
         rowsToAdd.push(buildRow_(sheet, nameCol, phoneCol, cleanName, null));
-        existingNames.add(normalizedName);
+        existingNames.add(cleanName);
       }
     }
   }
