@@ -15,29 +15,27 @@ function updateEmailListSheet() {
 
   // Read the full table so we can inspect the headers and rebuild the rows
   const data = sheet.getDataRange().getValues();
-  if (data.length < 1) return;
+  if (!data.length) return;
 
   // Find the "name" and "email" columns from the header row
-  const headers = data[0].map(h => String(h).trim().toLowerCase());
-  const nameCol = headers.indexOf("name") + 1;
-  const emailCol = headers.indexOf("email") + 1;
+  const headers = data[0].map(header => String(header).trim().toLowerCase());
+  const nameCol = headers.indexOf("name");
+  const emailCol = headers.indexOf("email");
 
-  if (nameCol === 0 || emailCol === 0) {
+  if (nameCol === -1 || emailCol === -1) {
     throw new Error('Table must contain headers "name" and "email".');
   }
 
   // Parse the member list from J1 and prepare rows for output
   const members = parseELMembers_(j1);
+  const lastCol = sheet.getLastColumn();
   const rowsToWrite = [];
-
-  // Track duplicates so the same person isn't added twice
   const seenEmails = new Set();
   const seenNames = new Set();
 
   for (const rawMember of members) {
     const member = rawMember.trim();
-    if (!member) continue;
-    if (member.toLowerCase() === "you") continue;
+    if (!member || member.toLowerCase() === "you") continue;
 
     // Split each entry into name/email parts if possible
     const parsed = parseELMember_(member);
@@ -51,22 +49,23 @@ function updateEmailListSheet() {
       if (seenEmails.has(normalizedEmail)) continue;
       seenEmails.add(normalizedEmail);
       if (normalizedName) seenNames.add(normalizedName);
-    } else if (normalizedName) {
+    }
+    else if (normalizedName) {
       if (seenNames.has(normalizedName)) continue;
       seenNames.add(normalizedName);
-    } else {
+    }
+    else {
       continue;
     }
 
     // Build a row matching the sheet width, filling in only the relevant columns
-    const row = new Array(sheet.getLastColumn()).fill("");
-    if (parsed.name) row[nameCol - 1] = parsed.name;
-    if (parsed.email) row[emailCol - 1] = parsed.email;
+    const row = new Array(lastCol).fill("");
+    if (parsed.name) row[nameCol] = parsed.name;
+    if (parsed.email) row[emailCol] = parsed.email;
     rowsToWrite.push(row);
   }
 
   const lastRow = sheet.getLastRow();
-  const lastCol = sheet.getLastColumn();
 
   // Clear existing data below the header row, but keep formatting intact
   if (lastRow > 1) {
@@ -74,7 +73,7 @@ function updateEmailListSheet() {
   }
 
   // Write the rebuilt list back starting on row 2
-  if (rowsToWrite.length > 0) {
+  if (rowsToWrite.length) {
     sheet.getRange(2, 1, rowsToWrite.length, lastCol).setValues(rowsToWrite);
   }
 
@@ -90,28 +89,17 @@ function parseELMembers_(text) {
   let inQuotes = false;
   let inAngles = false;
 
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-
+  for (const ch of text) {
     if (ch === '"') {
       inQuotes = !inQuotes;
-      current += ch;
-      continue;
     }
-
-    if (ch === "<" && !inQuotes) {
+    else if (!inQuotes && ch === "<") {
       inAngles = true;
-      current += ch;
-      continue;
     }
-
-    if (ch === ">" && !inQuotes) {
+    else if (!inQuotes && ch === ">") {
       inAngles = false;
-      current += ch;
-      continue;
     }
-
-    if (ch === "," && !inQuotes && !inAngles) {
+    else if (ch === "," && !inQuotes && !inAngles) {
       if (current.trim()) members.push(current.trim());
       current = "";
       continue;
@@ -121,7 +109,6 @@ function parseELMembers_(text) {
   }
 
   if (current.trim()) members.push(current.trim());
-
   return members;
 }
 
@@ -140,20 +127,15 @@ function parseELMember_(text) {
 
   // If the whole value is an email, return email only
   if (isEmail_(value)) {
-    return {
-      name: "",
-      email: value,
-    };
+    return { name: "", email: value };
   }
 
   // Otherwise treat it as a name only
-  return {
-    name: cleanupName_(value),
-    email: "",
-  };
+  return { name: cleanupName_(value), email: "" };
 }
 
 
+// trims, removes redundant spaces (turns "   " into " "), and removes outer double quotes
 function cleanupName_(value) {
   return String(value)
     .trim()
@@ -163,9 +145,9 @@ function cleanupName_(value) {
 }
 
 
+// trims, then returns if value has certain properties that emails have (such as an @, a dot, and at least 1 char before and after both @ and dot)
 function isEmail_(value) {
-  const text = String(value).trim();
-  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(text);
+  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(String(value).trim());
 }
 
 
@@ -174,17 +156,7 @@ function normalizeEmail_(value) {
 }
 
 
+// trims and removes redundant spaces (turns "   " into " ")
 function normalizeELName_(value) {
-  return String(value)
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLowerCase();
-}
-
-
-function buildRow_(sheet, nameCol, emailCol, name, email) {
-  const row = new Array(sheet.getLastColumn()).fill("");
-  if (nameCol > 0 && name) row[nameCol - 1] = name;
-  if (emailCol > 0 && email) row[emailCol - 1] = email;
-  return row;
+  return String(value).trim().replace(/\s+/g, " ").toLowerCase();
 }

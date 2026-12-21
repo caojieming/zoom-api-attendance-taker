@@ -35,24 +35,28 @@ function mergeTwoSheets(sheetName1, sheetName2, joinColumn1, joinColumn2, output
   const headers1 = getHeadersUntilBlank_(data1[0]);
   const headers2 = getHeadersUntilBlank_(data2[0]);
 
-  const joinIndex1 = headers1.findIndex(h => String(h).trim().toLowerCase() === String(joinColumn1).trim().toLowerCase());
-  const joinIndex2 = headers2.findIndex(h => String(h).trim().toLowerCase() === String(joinColumn2).trim().toLowerCase());
+  const findJoinIndex = (headers, name) =>
+    headers.findIndex(h =>
+      String(h).trim().toLowerCase() === String(name).trim().toLowerCase()
+    );
+
+  const joinIndex1 = findJoinIndex(headers1, joinColumn1);
+  const joinIndex2 = findJoinIndex(headers2, joinColumn2);
 
   if (joinIndex1 === -1) throw new Error(`Join column "${joinColumn1}" not found in "${sheetName1}".`);
   if (joinIndex2 === -1) throw new Error(`Join column "${joinColumn2}" not found in "${sheetName2}".`);
 
   // Normalize join values for exact case-insensitive matching.
   // Empty/null values are treated as non-matches.
-  const normalize = (value) => {
-    if (value === null || value === undefined) return "";
-    return String(value).trim().toLowerCase();
-  };
+  const normalize = value =>
+    value === null || value === undefined ? "" : String(value).trim().toLowerCase();
 
   // Safeguard for empty / placeholder values:
   // If either compared value is empty, null, or a placeholder like N/A, skip it.
-  const hasValue = (value) => {
+  const hasValue = value => {
     const v = normalize(value);
-    return v !== "" && v !== "n/a" && v !== "n/a?" && v !== "na" && v !== "none" && v !== "null";
+    return v !== "" && v !== "n/a" && v !== "n/a?" &&
+      v !== "na" && v !== "none" && v !== "null";
   };
 
   // Exact match if values are the same, or fuzzy match if either value is a subsequence of the other.
@@ -61,26 +65,25 @@ function mergeTwoSheets(sheetName1, sheetName2, joinColumn1, joinColumn2, output
 
     const v1 = normalize(value1);
     const v2 = normalize(value2);
-
-    if (v1 === v2) return true;
-
-    // Use the given subsequence helper in both directions.
-    return isSubsequence_(v1, v2) || isSubsequence_(v2, v1);
+    return v1 === v2 || isSubsequence_(v1, v2) || isSubsequence_(v2, v1);
   };
 
   // Build an exact-match index for sheet2 so we can avoid expensive pairwise checks when possible.
   // Map key: normalized join value
   // Map value: array of row indexes in sheet2 with that exact key
   const exactMap2 = new Map();
+  const rows2 = data2.slice(1).map((row, i) => ({
+    rowIndex: i + 1,
+    row: row.slice(0, headers2.length)
+  }));
   const usedSheet2Rows = new Set();
 
-  for (let r2 = 1; r2 < data2.length; r2++) {
-    const row2 = data2[r2].slice(0, headers2.length);
-    const key = normalize(row2[joinIndex2]);
+  for (const item of rows2) {
+    const key = normalize(item.row[joinIndex2]);
     if (!key) continue; // skip empty join values
 
     if (!exactMap2.has(key)) exactMap2.set(key, []);
-    exactMap2.get(key).push({ rowIndex: r2, row: row2 });
+    exactMap2.get(key).push(item);
   }
 
   // Output headers: keep all columns from both sheets, including both join columns
@@ -88,7 +91,6 @@ function mergeTwoSheets(sheetName1, sheetName2, joinColumn1, joinColumn2, output
     ...headers1.map(h => `${sheetName1}.${h}`),
     ...headers2.map(h => `${sheetName2}.${h}`)
   ];
-
   const outputRows = [outputHeaders];
 
   // Helper to emit a merged row.
@@ -113,34 +115,29 @@ function mergeTwoSheets(sheetName1, sheetName2, joinColumn1, joinColumn2, output
       continue;
     }
 
-    const key1 = normalize(value1);
-    const exactMatches = exactMap2.get(key1) || [];
-
-    let matched = false;
+    const exactMatches = exactMap2.get(normalize(value1)) || [];
 
     // 1) Fast path: exact matches first
     if (exactMatches.length) {
-      exactMatches.forEach(match => {
+      for (const match of exactMatches) {
         usedSheet2Rows.add(match.rowIndex);
-        matched = true;
         pushMergedRow(row1, match.row);
-      });
+      }
       continue;
     }
 
     // 2) Slow path: only subsequence checks against unmatched sheet2 rows
-    for (let r2 = 1; r2 < data2.length; r2++) {
-      if (usedSheet2Rows.has(r2)) continue;
+    let matched = false;
+    for (const item of rows2) {
+      if (usedSheet2Rows.has(item.rowIndex)) continue;
 
-      const row2 = data2[r2].slice(0, headers2.length);
-      const value2 = row2[joinIndex2];
-
+      const value2 = item.row[joinIndex2];
       if (!hasValue(value2)) continue; // skip empty join values
 
       if (isJoinMatch_(value1, value2)) {
-        usedSheet2Rows.add(r2);
+        usedSheet2Rows.add(item.rowIndex);
         matched = true;
-        pushMergedRow(row1, row2);
+        pushMergedRow(row1, item.row);
       }
     }
 
@@ -154,17 +151,13 @@ function mergeTwoSheets(sheetName1, sheetName2, joinColumn1, joinColumn2, output
   }
 
   // Add unmatched rows from sheet2
-  for (let r2 = 1; r2 < data2.length; r2++) {
-    if (usedSheet2Rows.has(r2)) continue;
-
-    const row2 = data2[r2].slice(0, headers2.length);
-    const value2 = row2[joinIndex2];
+  for (const item of rows2) {
+    if (usedSheet2Rows.has(item.rowIndex)) continue;
 
     // Skip empty join values only for matching logic; still include them as unmatched rows.
-    const row1Blank = Array(headers1.length).fill("");
     outputRows.push([
-      ...row1Blank,
-      ...padRow_(row2, headers2.length)
+      ...Array(headers1.length).fill(""),
+      ...padRow_(item.row, headers2.length)
     ]);
   }
 
